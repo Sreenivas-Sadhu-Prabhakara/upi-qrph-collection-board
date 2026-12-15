@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
+<title>UPI / QR Ph Collection Board · Open MSME</title>
+<meta name="description" content="A free, single-binary doorstep collection register for small field-service firms in India and the Philippines: per-invoice UPI and QR Ph codes, an append-only record of who marked each invoice paid and on what evidence, a daily cash-against-digital board per technician, and pending dues that never read 'not recorded' as 'not paid'. It records attestations, not receipts.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Collection Board <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Field service · India and the Philippines</p>
+    <h1>Doorstep collection board for small field-service firms</h1>
+    <p class="lede">A technician finishes a job, shows the customer a QR code for that invoice, and marks it paid. The owner opens a board that says what each technician collected that day, how much was cash and how much digital, and which invoices nobody has recorded anything against. It is an audit trail, not proof of receipt — and it is built to never be mistaken for one.</p>
+    <div class="who">
+      <span class="pill">Plumbers, electricians, appliance repair, pest control, AMC rounds</span>
+      <span class="pill reg">UPI · QR Ph (BSP Circular No. 1055, s. 2019)</span>
+      <span class="pill">One binary, runs on your own machine</span>
+    </div>
+  </section>
+
+  <div class="prose">
+
+    <div class="note">
+      <p><strong>This tool cannot tell whether money arrived, and it never says it can.</strong> It makes no outbound network call of any kind — no payment service provider, no webhook, no bank. A UPI application tells it nothing and a banknote tells it less. So <em>paid</em> here is always one named person's attestation, at a recorded time, against a reference they typed. Nothing in the interface, the exports or this page ever says <em>payment confirmed</em>.</p>
+    </div>
+
+    <h2>The problem it is actually for</h2>
+    <p>A field-service firm sends three technicians out on a round. They come back with cash in their pockets, a handful of UPI references scribbled on job sheets, and an owner who finds out a fortnight later that two invoices were settled on the doorstep and never written down, and a third was collected into somebody's personal account.</p>
+    <p>No software can stop that from a laptop in the office. What software <em>can</em> do is make it leave a trail. That is what this tool is: a register where every claim about money has a name on it, a time on it and a reference on it, where nothing can be edited or deleted afterwards, and where the owner can see — per technician, per day — how much came in as cash against how much went to the firm's own account.</p>
+
+    <h2>The two fraud surfaces, and what is actually done about each</h2>
+
+    <h3>A technician collects cash and never records it</h3>
+    <p>Nothing here prevents that, and nothing could. What the tool refuses to do is <strong>let the silence look like a settled account</strong>. An invoice with nothing recorded against it is in a state called <code>nothing recorded</code>, and the sentence printed beside it reads: <em>"That is NOT the same as the customer not having paid — it may simply mean nobody wrote it down. Ask the technician before you chase the customer."</em> That is the difference between a tool that helps and one that sends a demand letter to somebody who paid three weeks ago.</p>
+
+    <h3>A technician points a UPI code at their own account</h3>
+    <p>This one is structural. <strong>The payee belongs to the firm and is configured once, centrally, by an owner.</strong> The request that draws a code names an invoice and a rail — <code>?invoice=INV-2026-0188&amp;rail=upi</code> — and nothing else. There is no parameter in that request, and no field in the Go function behind it, through which a payee could be supplied; everything the customer's application would pay to is read from the firm's stored settings. A technician cannot substitute their own address because there is nothing to substitute it into, and the test that proves it tries: it builds a code from an invoice whose reference and customer name are themselves payment addresses, and checks the payload still pays the firm.</p>
+    <p>Changing the firm's details is an owner-only path, and doing it appends a row to the register saying what it was changed from and to. That is accountability, not prevention — anybody who can open the data file in a text editor can change whatever they like, and the README says so plainly.</p>
+
+    <h2>Three states, not two</h2>
+    <p>This is the part most collection tools get wrong. They have <em>paid</em> and <em>unpaid</em>, and so "not marked paid" silently becomes "the customer owes us". Here an invoice is in one of these:</p>
+    <ul>
+      <li><strong>nothing recorded</strong> — the tool has been told nothing. Not the same as unpaid.</li>
+      <li><strong>part recorded</strong> — some money attested, the rest unaccounted for, which may be unpaid or may be uncollected paperwork.</li>
+      <li><strong>marked paid, unreconciled</strong> — the whole amount attested by somebody named. Nobody has checked it against a statement or a cash count. <em>An audit trail, not a receipt.</em></li>
+      <li><strong>reconciled</strong> — an owner has since confirmed every collection against a source they named. Still an attestation — by two people now rather than one.</li>
+      <li><strong>over-recorded</strong> — more recorded than invoiced. Shown loudly in red and sorted to the top of the dues, never quietly clamped into looking settled.</li>
+      <li><strong>voided</strong> — the invoice was cancelled. The row stays on the register for good.</li>
+    </ul>
+    <p>Nothing is painted green on one person's word. A pending-dues list with nothing in it says so in words, because an empty list that reads as "everybody has paid" is the most dangerous thing a tool like this can show.</p>
+
+    <h2>The register is append-only</h2>
+    <p>There is no method anywhere in the code that edits an entry or removes one, and none that lets a caller set the recording time. A mistake is corrected by appending a <strong>reversal</strong> that names the row it supersedes and says why; both rows stay in the file and both are shown, the superseded one struck through. An invoice raised in error is <strong>voided</strong> the same way, and only after any collection against it has been reversed, so money never disappears with an invoice.</p>
+    <p>Two instants are kept strictly apart and both are shown:</p>
+    <ul>
+      <li><strong>Recorded at</strong> — this machine's clock when the row was appended. Nobody supplies it; a request that tries to is overwritten.</li>
+      <li><strong>Said to have changed hands on</strong> — the day the person doing the recording <em>claims</em> the money moved. Their assertion about the world, not the tool's observation of it.</li>
+    </ul>
+    <p>A Saturday collection typed in on Monday belongs to Saturday's board — which is the only grouping that lets an owner reconcile a day's takings against a day's jobs — and the row still shows it was typed on Monday, so a late entry is visible as one.</p>
+
+    <h2>Every figure says where it came from</h2>
+    <p>No total in this tool is stored. Each one is recomputed by replaying the register, and each one carries the line that says so:</p>
+    <pre>₹850.50 invoiced, ₹400.00 marked paid across 1 live collection(s), ₹400.00
+reconciled, ₹450.50 outstanding — replayed from register row(s) #3, #5, #7.
+Nothing on this line is stored; it is recomputed from the rows each time.</pre>
+    <p>Delete the board and it comes back identical. Append a reversal and it changes exactly as the rows did. There is no running total anywhere to drift out of step with the entries behind it.</p>
+
+    <h2>Money</h2>
+    <p>Every amount is an integer count of minor units — paise for the rupee, centavos for the peso — with the currency stored alongside it, and never a binary floating point number. The unit is explicit in the data model and in the interface, and both columns go into every export: the integer to do arithmetic on, and the readable string beside it.</p>
+    <p><strong>The rounding rule is that there is no rounding.</strong> An amount with more decimal places than the currency has is refused with a message saying so, not quietly rounded — turning ₹100.005 into ₹100.01 is the tool deciding where somebody else's half paise went. That rule has its own test.</p>
+
+    <h2>The codes</h2>
+
+    <h3>What is sourced</h3>
+    <ul>
+      <li><strong>QR Ph.</strong> The Philippine national QR code standard was adopted by <strong>Bangko Sentral ng Pilipinas Circular No. 1055, Series of 2019</strong>, "Adoption of a National Quick Response (QR) Code Standard". We read the circular. QR Ph has a merchant-presented and a customer-presented form; this tool produces the merchant-presented one, the code a technician shows a customer to scan.</li>
+      <li><strong>The checksum.</strong> An EMVCo-based payload ends in a CRC-16/CCITT-FALSE, and a wrong one means banking applications reject the code outright — the checksum is validated before anything else is looked at. The parameters come from the CRC RevEng catalogue of parametrised CRC algorithms, where the algorithm is catalogued as <code>CRC-16/IBM-3740</code> with <code>CRC-16/CCITT-FALSE</code> among its listed aliases: <code>width=16 poly=0x1021 init=0xffff refin=false refout=false xorout=0x0000 check=0x29b1</code>. That published check value — the CRC of the string <code>123456789</code> — is a test vector we did not compute, and it is asserted directly in the tests. The catalogue also warns that "CRC-CCITT" customarily means the <em>reflected</em> algorithm (<code>CRC-16/KERMIT</code>, check <code>0x2189</code>), which would produce a code every bank refuses; the two are distinguished deliberately and a test pins the difference.</li>
+      <li><strong>The checksum's coverage.</strong> It is computed over the whole payload <em>including</em> the checksum object's own identifier and length — the four characters <code>6304</code> — and there is a test that proves the two differ, so the assertion is not vacuous.</li>
+      <li><strong>The QR symbol itself.</strong> There is no QR encoder in the Go standard library and this tool takes no dependency outside it, so the encoder is part of the repository: ISO/IEC 18004 byte mode, error-correction level M, versions 1 to 15. It is checked two ways. A geometry test confirms that every version's codeword count matches the number of module positions the symbol geometry actually leaves free, which no typo in the block tables survives. And whole symbols are compared, mask by mask, against fixtures produced by <em>python-qrcode</em>, an implementation this project did not write and does not depend on.</li>
+    </ul>
+
+    <h3>What is not sourced, and what the tool does about it</h3>
+    <div class="note">
+      <p><strong>The data-object numbering of the QR Ph payload and the parameter names of the UPI link are this tool's own working layout, not layouts we have verified against the published specifications.</strong></p>
+      <p>QR Ph is built on the EMVCo <em>QR Code Specification for Payment Systems: Merchant-Presented Mode</em>, and that document is behind EMVCo membership. We could not read it and would not reproduce its tag table from memory. UPI deep-link parameters are set out in NPCI's <em>UPI Linking Specification</em>; we tried to read that document at npci.org.in and it was not served to us. The names and numbers this tool writes are widely-held conventions. They are not conventions we have confirmed.</p>
+      <p>So the tool makes the unverified state <strong>structurally visible rather than a footnote</strong>: every code it draws is stamped <strong>UNVERIFIED LAYOUT</strong>, in the interface, until an owner has scanned one with a real payment application and recorded which application it was. Only then does the wording change — and it changes to <em>"one person's test of one code, not a certification"</em>, which is all it is. Changing a payee clears the stamp, because the old test no longer applies to the new address.</p>
+      <p>This tool claims no banking-application compatibility it has not demonstrated, and neither should anybody reading its output. Test a code before you use one with a customer.</p>
+    </div>
+    <p>Each layout lives in exactly one file — <code>internal/collect/emv.go</code> for QR Ph, <code>internal/collect/upi.go</code> for UPI — with its provenance written at the top. A number that is wrong there is wrong in one place and fixed in one place. Neither file invents a tag, a parameter, a limit or a fee: where we could not attribute a field, the tool omits it. There is no signature parameter in the UPI link, no mode, no organisation identifier, because a payload field we cannot explain is worse than a payload field that is absent. The merchant account objects a QR Ph payload carries are not shipped at all — the operator types in exactly what their acquiring bank gave them, because this tool has no published list and will not invent one.</p>
+    <p>A note typed by a person is percent-encoded into the UPI link with the standard library, so a note reading <code>pay&amp;pa=thief@upi</code> cannot add a second payee parameter and redirect the money. That has its own test too.</p>
+
+    <h2>Who it's for</h2>
+    <p>Small field-service firms in <strong>India</strong> and the <strong>Philippines</strong> that collect at the doorstep: plumbers, electricians, appliance and air-conditioning repair, pest control, water purifier and inverter servicing, annual maintenance contract rounds, equipment and generator servicing. Firms with two to twenty technicians, where the owner is also the person doing the banking.</p>
+    <p>A firm collects in one currency. UPI settles in rupees and QR Ph in pesos, and the tool offers the rail that matches the firm's currency rather than pretending either crosses the other's border. The currency cannot be switched once money is on the register — every figure on it would come to mean something different — so a firm working in both markets runs two data files.</p>
+
+    <h2>Selling tickets at a gate is a different tool's job</h2>
+    <p>A small museum, heritage home or viewpoint selling timed-entry tickets has the same payment constraint — no way to verify that money arrived — and an entirely different shape: capacity caps per slot, a gate scan, no invoice and no technician. A companion tool in this catalogue does that one, rather than this one growing into it.</p>
+    <pre>Timed-Entry Ticketing for Small Attractions
+  https://sreenivas-sadhu-prabhakara.github.io/timed-entry-ticketing-small-attractions/</pre>
+
+    <h2>Install &amp; run</h2>
+    <p>One binary, nothing outside the Go standard library. With Go 1.25 or later:</p>
+    <pre># build it once, then run the binary anywhere
+go build -o upi-qrph-collection-board .
+./upi-qrph-collection-board
+
+# or run it straight from the source directory
+go run .
+
+# choose a different port or data file
+./upi-qrph-collection-board -addr 127.0.0.1:8137 -data ~/collections.json
+
+# run the tests
+go test ./...</pre>
+    <p>Then open <code>http://127.0.0.1:8080/</code>. It binds to the loopback address, so it is not reachable from your network unless you deliberately change <code>-addr</code>.</p>
+    <p>First run: add yourself to the roster as an <strong>owner</strong> under <em>Settings &amp; roster</em>, add your technicians as <strong>technicians</strong>, set the firm's currency, and set the UPI address or QR Ph merchant identity the money is to be collected to. Until that address is set, the tool will not draw a code at all — a code with nobody's address on it is worse than no code.</p>
+
+    <h2>What it stores, and who can read it</h2>
+    <p>One JSON file, at the path given by <code>-data</code>, printed when the tool starts and shown in the interface. It holds your customers' names, your invoice references, your technicians' names and whatever payment references they typed in — personal data, all of it, belonging to the people it names.</p>
+    <p>It is written with owner-only permissions (<code>0600</code>) and written atomically — to a temporary file in the same directory, then renamed into place — so an interrupted write cannot corrupt what you already had. <strong>Anybody who can read that file, or who can run programs as the user account that owns it, can read all of it.</strong> That is the whole of the access control: there are no passwords here and the name on a row is declared, not authenticated.</p>
+    <p>No export is ever named after a customer, an invoice or a payment reference. The files are <code>collection-ledger.csv</code>, <code>collection-board.csv</code>, <code>collection-spread.csv</code> and <code>pending-dues.csv</code> — a file in a downloads folder gives nothing away to somebody walking past the screen.</p>
+    <p>Nothing leaves your machine. The interface is embedded in the binary, the tool binds to loopback, and it makes <strong>no outbound network call of any kind</strong> — no account, no telemetry, no analytics, no update check, no third-party script or font, and no connection to any bank or payment system.</p>
+
+    <h2>Features</h2>
+    <div class="featgrid">
+      <div class="feat">
+        <h3>A code per invoice</h3>
+        <p>A dynamic UPI link or merchant-presented QR Ph payload carrying that invoice's outstanding amount and reference, drawn as a QR symbol by an encoder in this repository and checked against an independent one.</p>
+      </div>
+      <div class="feat">
+        <h3>The payee is the firm's</h3>
+        <p>Set once by an owner, read from stored settings every time, and unreachable from the request that draws a code. A technician has nothing to substitute their own address into, and a test proves it.</p>
+      </div>
+      <div class="feat">
+        <h3>Marked paid by a named person</h3>
+        <p>Every collection carries who, when it was typed, what day they say the money moved, how it moved and the reference they typed. A digital collection without a reference is refused.</p>
+      </div>
+      <div class="feat">
+        <h3>Append-only, for good</h3>
+        <p>No edit path, no delete path, no back-dating of the recording time. A correction is a new row naming the one it supersedes, and both stay on the register.</p>
+      </div>
+      <div class="feat">
+        <h3>Cash against digital, per technician</h3>
+        <p>A daily board and a fortnightly spread, so an owner can see who is nearly all cash. The tool calls that a pattern and never a finding — cash is simply how a lot of doorstep work is paid for.</p>
+      </div>
+      <div class="feat">
+        <h3>Honest pending dues</h3>
+        <p>Three states where most tools have two, worst first, with over-recorded invoices at the top and an empty list that says what empty actually means.</p>
+      </div>
+      <div class="feat">
+        <h3>Reconciliation as a second attestation</h3>
+        <p>An owner confirming a collection against a named source — a statement, a cash count. The tool records the source, flags a self-reconciliation, and still refuses to call it proof.</p>
+      </div>
+      <div class="feat">
+        <h3>Nothing is stored twice</h3>
+        <p>Every total on every screen is replayed from the register when it is asked for, and carries the list of rows it came from.</p>
+      </div>
+      <div class="feat">
+        <h3>Spreadsheet out</h3>
+        <p>The register, the board, the spread and the dues, each as a CSV with both the integer minor units and the readable amount, and no identifying detail in any filename.</p>
+      </div>
+    </div>
+
+    <h2>Scope and accuracy</h2>
+    <details class="assumptions">
+      <summary>Everything we stopped short of, and why</summary>
+      <p><strong>No payment verification, and no path to one.</strong> There is no payment service provider integration here and there is not going to be one. The tool makes no outbound call, so it cannot know what a customer's application did. Every state it reports is an attestation by a named person.</p>
+      <p><strong>No authentication.</strong> The name on a row is picked from a roster, not proved. The role rules — only an owner changes the payee, reconciles, or voids — are a guard rail with a record attached, not access control. Somebody who edits the data file directly can do anything.</p>
+      <p><strong>Not tamper-evident.</strong> The register is append-only through this tool's own code. It carries no hash chain and no signatures, so the words "tamper-evident" do not appear anywhere in it. Anybody with write access to the file can rewrite history; what they cannot do is get this tool to do it for them.</p>
+      <p><strong>The QR Ph data-object numbering is unsourced.</strong> See above. The EMVCo merchant-presented specification is behind membership.</p>
+      <p><strong>The UPI parameter names are unsourced.</strong> See above. The NPCI linking specification was not served to us.</p>
+      <p><strong>No merchant account objects are shipped.</strong> Which objects go inside a QR Ph merchant account template, and what they contain, is assigned per scheme and per acquiring bank. We have no published list, so the operator types in exactly what their bank gave them and the tool ships none.</p>
+      <p><strong>No rates, fees, limits or thresholds, anywhere.</strong> There is no transaction limit, no merchant discount rate, no settlement timing and no fee table in this tool, because we could not state any of them with confidence and a wrong one would be worse than none.</p>
+      <p><strong>No note length limit from any specification.</strong> The tool keeps a UPI note to fifty characters. That is its own cap, chosen to be short and predictable, not a published boundary.</p>
+      <p><strong>QR symbol versions 1 to 15 only.</strong> A payload that does not fit reports that it does not fit. It is never truncated — a code that scans and pays the wrong amount is the worst outcome available here.</p>
+      <p><strong>One currency per data file.</strong> The currency cannot be changed once any amount is on the register. Start a new file rather than reinterpreting rupees as pesos.</p>
+      <p><strong>No invoicing, no GST, no BIR receipting.</strong> This records collections against invoices you raised elsewhere. It is not an invoice book and issues no statutory receipt.</p>
+    </details>
+
+    <div class="note">
+      <p><strong>This is a record of what people said, not a record of what happened.</strong> It is not an accounting system, it is not a payment gateway, it issues no receipt and it submits nothing on anyone's behalf. It knows only what was typed into it: a collection nobody recorded cannot appear, and a reference typed wrongly stays wrong.</p>
+      <p>Confirm every collection against your own bank statement and your own cash count before you treat it as money you have. The tool is there to tell you whose account to ask about.</p>
+    </div>
+
+  </div>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span><a href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a></span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+</body>
+</html>

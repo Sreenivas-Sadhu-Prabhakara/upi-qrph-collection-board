@@ -1,0 +1,21 @@
+# the built binary
+/upi-qrph-collection-board
+/upi-qrph-collection-board.exe
+
+# the collection ledger — customer names, invoice numbers and payment
+# references belong to one firm and are never committed
+*-data.json
+*-data.json.tmp-*
+collection-board.csv
+pending-dues.csv
+collection-ledger.csv
+
+# scratch space for this build
+.tmp/
+
+# editor and OS litter
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/

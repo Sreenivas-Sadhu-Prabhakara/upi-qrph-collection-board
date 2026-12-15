@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; connect-src 'self'">
+<meta name="robots" content="noindex, nofollow">
+<title>UPI / QR Ph Collection Board · Open MSME</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Collection Board <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <span class="tag" id="data-file" title="Where your register is stored"></span>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Field service · India and the Philippines</p>
+    <h1>Doorstep collection board for a field-service firm</h1>
+    <p class="lede">A per-invoice UPI or QR Ph code to show the customer, a record of who marked each invoice paid and on what evidence, a daily board of cash against digital per technician, and a pending-dues list that is honest about the difference between "the customer has not paid" and "nobody wrote it down".</p>
+    <div class="who">
+      <span class="pill">Plumbers, electricians, appliance repair, pest control, AMC rounds</span>
+      <span class="pill reg">UPI · QR Ph (BSP Circular No. 1055, s. 2019)</span>
+      <span class="pill">Runs on your machine</span>
+    </div>
+  </section>
+
+  <p class="caveat" id="caveat" role="note"></p>
+
+  <div class="whoami">
+    <div class="field">
+      <label for="actor">You are <span class="hint">every row carries this name; it is declared, not checked</span></label>
+      <select id="actor"></select>
+    </div>
+    <div class="field">
+      <label for="asof">Reading as of <span class="hint">leave at today</span></label>
+      <div class="inp"><input type="date" id="asof"></div>
+    </div>
+  </div>
+
+  <nav class="tabs seg" aria-label="Sections">
+    <button type="button" data-tab="board" aria-pressed="true">Collection board</button>
+    <button type="button" data-tab="dues" aria-pressed="false">Pending dues</button>
+    <button type="button" data-tab="collect" aria-pressed="false">Show a code &amp; mark paid</button>
+    <button type="button" data-tab="invoice" aria-pressed="false">Raise an invoice</button>
+    <button type="button" data-tab="register" aria-pressed="false">The register</button>
+    <button type="button" data-tab="settings" aria-pressed="false">Settings &amp; roster</button>
+  </nav>
+
+  <p class="flash" id="flash" role="status" aria-live="polite" hidden></p>
+
+  <!-- ───────── collection board ───────── -->
+  <section class="card panel" id="panel-board">
+    <h2>What was marked collected, by whom</h2>
+    <div class="row2">
+      <div class="field">
+        <label for="board-day">Day the money changed hands <span class="hint">not the day it was typed in</span></label>
+        <div class="inp"><input type="date" id="board-day"></div>
+      </div>
+      <div class="field">
+        <label for="board-jump">Days with something recorded</label>
+        <select id="board-jump"></select>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" type="button" id="board-run">Show that day</button>
+      <a class="btn ghost" id="board-export" href="api/collection-board.csv" download="collection-board.csv">Download the board</a>
+      <button class="btn ghost" type="button" id="board-print">Print it</button>
+    </div>
+    <div id="board-body"></div>
+
+    <h3 class="sub">Cash against digital over a fortnight</h3>
+    <p class="hint">The daily board answers what came in on one day. This answers the question an owner actually has, which is who always brings cash. It is a pattern, never a finding: cash is simply how a great deal of doorstep work is paid for.</p>
+    <div class="row2">
+      <div class="field">
+        <label for="spread-from">From</label>
+        <div class="inp"><input type="date" id="spread-from"></div>
+      </div>
+      <div class="field">
+        <label for="spread-to">To</label>
+        <div class="inp"><input type="date" id="spread-to"></div>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" type="button" id="spread-run">Show the spread</button>
+      <a class="btn ghost" id="spread-export" href="api/collection-spread.csv" download="collection-spread.csv">Download it</a>
+    </div>
+    <div id="spread-body"></div>
+  </section>
+
+  <!-- ───────── pending dues ───────── -->
+  <section class="card panel" id="panel-dues" hidden>
+    <h2>What is unaccounted for</h2>
+    <div id="dues-summary"></div>
+    <div class="btnrow">
+      <a class="btn ghost" id="dues-export" href="api/pending-dues.csv" download="pending-dues.csv">Download the dues</a>
+      <button class="btn ghost" type="button" id="dues-print">Print them</button>
+    </div>
+    <div id="dues-body"></div>
+
+    <h3 class="sub">Every invoice, whatever state it is in</h3>
+    <div id="dues-all"></div>
+  </section>
+
+  <!-- ───────── collect ───────── -->
+  <section class="card panel" id="panel-collect" hidden>
+    <h2>Show a code, then record what happened</h2>
+    <div class="field">
+      <label for="collect-invoice">Invoice</label>
+      <select id="collect-invoice"></select>
+    </div>
+    <div id="collect-state"></div>
+
+    <h3 class="sub">A code for the customer to scan</h3>
+    <div class="row2">
+      <div class="field">
+        <label for="collect-rail">Rail</label>
+        <select id="collect-rail"></select>
+      </div>
+      <div class="field end">
+        <button class="btn primary" type="button" id="code-run">Draw the code</button>
+      </div>
+    </div>
+    <div id="code-body"></div>
+
+    <h3 class="sub">Mark it paid</h3>
+    <p class="hint">This records that <em>you</em> say money changed hands. It does not check anything, and nothing in this tool can. Your name, the time you typed it and the reference you give are the whole of the evidence this row will ever carry, and the row can never be edited or deleted afterwards.</p>
+    <form id="collect-form" autocomplete="off">
+      <div class="row2">
+        <div class="field">
+          <label for="collect-amount">Amount taken <span class="hint" id="collect-amount-hint"></span></label>
+          <div class="inp"><input type="text" id="collect-amount" inputmode="decimal" required></div>
+        </div>
+        <div class="field">
+          <label for="collect-method">How</label>
+          <select id="collect-method" required></select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="collect-date">Day the money changed hands <span class="hint">their claim, not this tool's observation</span></label>
+          <div class="inp"><input type="date" id="collect-date" required></div>
+        </div>
+        <div class="field">
+          <label for="collect-evidence">Reference <span class="hint" id="collect-evidence-hint">the number you can read back</span></label>
+          <div class="inp"><input type="text" id="collect-evidence"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="collect-note">Note <span class="hint">optional</span></label>
+        <div class="inp"><input type="text" id="collect-note"></div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Mark paid under my name</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ───────── raise an invoice ───────── -->
+  <section class="card panel" id="panel-invoice" hidden>
+    <h2>Raise an invoice</h2>
+    <p class="hint">The reference is your own invoice's reference. It cannot be used twice, because two invoices with one reference would make the dues ambiguous.</p>
+    <form id="invoice-form" autocomplete="off">
+      <div class="row2">
+        <div class="field">
+          <label for="inv-ref">Invoice reference</label>
+          <div class="inp"><input type="text" id="inv-ref" required placeholder="INV-2026-0188"></div>
+        </div>
+        <div class="field">
+          <label for="inv-amount">Amount <span class="hint" id="inv-amount-hint"></span></label>
+          <div class="inp"><input type="text" id="inv-amount" inputmode="decimal" required placeholder="1200.00"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="inv-customer">Customer <span class="hint">personal data; it stays in your local file</span></label>
+        <div class="inp"><input type="text" id="inv-customer" required></div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="inv-raised">Dated</label>
+          <div class="inp"><input type="date" id="inv-raised"></div>
+        </div>
+        <div class="field">
+          <label for="inv-due">Falls due <span class="hint">optional; with no date it is never called overdue</span></label>
+          <div class="inp"><input type="date" id="inv-due"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="inv-note">Note <span class="hint">optional — the job, the address in your own words</span></label>
+        <div class="inp"><input type="text" id="inv-note"></div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Put it on the register</button>
+        <button class="btn ghost" type="reset">Clear</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ───────── the register ───────── -->
+  <section class="card panel" id="panel-register" hidden>
+    <h2>The register, every row of it</h2>
+    <p class="hint" id="register-says"></p>
+    <div class="btnrow">
+      <a class="btn ghost" id="ledger-export" href="api/collection-ledger.csv" download="collection-ledger.csv">Download the register</a>
+    </div>
+    <div class="tablewrap">
+      <table class="breakdown board" id="register-table">
+        <thead>
+          <tr>
+            <th>Row</th><th>What</th><th>Recorded</th><th>By</th><th>Invoice</th>
+            <th class="num">Amount</th><th>Said to have happened</th><th>Evidence / source</th><th></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="empty" id="register-empty" hidden>Nothing on the register yet.</p>
+
+    <h3 class="sub">Correct a collection</h3>
+    <p class="hint">A row is never edited and never deleted. A correction is a new row that names the row it supersedes and says why, and both stay on the register for good.</p>
+    <form id="reversal-form" autocomplete="off">
+      <div class="row2">
+        <div class="field">
+          <label for="rev-row">Collection to reverse</label>
+          <select id="rev-row" required></select>
+        </div>
+        <div class="field">
+          <label for="rev-reason">Why</label>
+          <div class="inp"><input type="text" id="rev-reason" required placeholder="entered twice"></div>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Append the reversal</button>
+      </div>
+    </form>
+
+    <h3 class="sub">Reconcile a collection <span class="ownerflag">owner</span></h3>
+    <p class="hint">An owner saying they found this collection in a bank statement or in a cash count. It is still an attestation — by a second person, against a source they name — and the tool never calls it proof of receipt.</p>
+    <form id="reconcile-form" autocomplete="off">
+      <div class="row2">
+        <div class="field">
+          <label for="rec-row">Collection to reconcile</label>
+          <select id="rec-row" required></select>
+        </div>
+        <div class="field">
+          <label for="rec-source">Checked against</label>
+          <div class="inp"><input type="text" id="rec-source" required placeholder="HDFC current account statement, 14 Dec"></div>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Append the reconciliation</button>
+      </div>
+    </form>
+
+    <h3 class="sub">Void an invoice <span class="ownerflag">owner</span></h3>
+    <p class="hint">An invoice raised in error. Reverse any collection against it first, so the money does not disappear with the invoice.</p>
+    <form id="void-form" autocomplete="off">
+      <div class="row2">
+        <div class="field">
+          <label for="void-invoice">Invoice</label>
+          <select id="void-invoice" required></select>
+        </div>
+        <div class="field">
+          <label for="void-reason">Why</label>
+          <div class="inp"><input type="text" id="void-reason" required placeholder="raised against the wrong customer"></div>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Append the void</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ───────── settings ───────── -->
+  <section class="card panel" id="panel-settings" hidden>
+    <h2>Settings and roster</h2>
+
+    <h3 class="sub">The firm <span class="ownerflag">owner</span></h3>
+    <div class="row2">
+      <div class="field">
+        <label for="f-name">Firm name</label>
+        <div class="inp"><input type="text" id="f-name"></div>
+      </div>
+      <div class="field">
+        <label for="f-currency">Currency <span class="hint">cannot change once money is on the register</span></label>
+        <select id="f-currency">
+          <option value="INR">Indian rupee (paise)</option>
+          <option value="PHP">Philippine peso (centavos)</option>
+        </select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="f-mcc">Merchant category code <span class="hint">four digits, from your acquiring bank; optional</span></label>
+        <div class="inp"><input type="text" id="f-mcc" maxlength="4" inputmode="numeric"></div>
+      </div>
+      <div class="field">
+        <label for="f-terminal">Terminal label <span class="hint">optional, carried in a QR Ph payload</span></label>
+        <div class="inp"><input type="text" id="f-terminal" maxlength="20"></div>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" type="button" id="firm-save">Save the firm</button>
+    </div>
+
+    <h3 class="sub">Where the money is collected to <span class="ownerflag">owner</span></h3>
+    <p class="hint"><strong>This is the setting that matters.</strong> Every code this tool draws pays what is set here and nothing else — a technician's request for a code names only an invoice and a rail, so there is nothing in it that could point the money elsewhere. Changing these details appends a row to the register saying what they were changed from and to. That is accountability, not prevention: anybody who can open the data file in a text editor can change what they like.</p>
+
+    <h4 class="sub2">UPI, for rupee collections</h4>
+    <div class="row2">
+      <div class="field">
+        <label for="u-vpa">Virtual payment address</label>
+        <div class="inp"><input type="text" id="u-vpa" placeholder="acmefield.pay@hdfcbank"></div>
+      </div>
+      <div class="field">
+        <label for="u-name">Payee name registered against it</label>
+        <div class="inp"><input type="text" id="u-name" placeholder="ACME FIELD SERVICES"></div>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" type="button" id="upi-save">Save the UPI address</button>
+    </div>
+
+    <h4 class="sub2">QR Ph, for peso collections</h4>
+    <p class="hint">Your acquiring bank gives you a merchant account template number and the objects that go inside it. This tool has no list of them and will not invent one — type in exactly what the bank gave you.</p>
+    <div class="row2">
+      <div class="field">
+        <label for="q-template">Account template <span class="hint">two digits, 02 to 51</span></label>
+        <div class="inp"><input type="text" id="q-template" maxlength="2" inputmode="numeric" placeholder="28"></div>
+      </div>
+      <div class="field">
+        <label for="q-merchant">Merchant name as registered</label>
+        <div class="inp"><input type="text" id="q-merchant" maxlength="25" placeholder="ACME FIELD"></div>
+      </div>
+    </div>
+    <div class="field">
+      <label for="q-city">Merchant city as registered</label>
+      <div class="inp"><input type="text" id="q-city" maxlength="15" placeholder="QUEZON CITY"></div>
+    </div>
+    <div id="q-objects"></div>
+    <div class="row3">
+      <div class="field">
+        <label for="q-obj-id">Object identifier</label>
+        <div class="inp"><input type="text" id="q-obj-id" maxlength="2" inputmode="numeric" placeholder="00"></div>
+      </div>
+      <div class="field">
+        <label for="q-obj-value">Its value</label>
+        <div class="inp"><input type="text" id="q-obj-value" placeholder="ph.ppmi.p2m"></div>
+      </div>
+      <div class="field end">
+        <button class="btn ghost" type="button" id="q-obj-add">Add the object</button>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" type="button" id="qrph-save">Save the merchant identity</button>
+    </div>
+
+    <h3 class="sub">Has a code from this tool ever actually worked? <span class="ownerflag">owner</span></h3>
+    <p class="hint">This tool's payload layouts could not be checked against the published specifications — the EMVCo merchant-presented specification is behind membership and NPCI's linking specification was not served to us. Until somebody scans a code from this tool with a real payment application and records it here, every code is stamped <strong>unverified</strong>. Record what you tested with, and the stamp becomes a statement of what one person did once — nothing more. Changing a payee clears it, because the old test no longer applies.</p>
+    <div class="row3">
+      <div class="field">
+        <label for="p-rail">Rail</label>
+        <select id="p-rail">
+          <option value="upi">UPI</option>
+          <option value="qrph">QR Ph</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="p-app">Application you scanned it with</label>
+        <div class="inp"><input type="text" id="p-app" placeholder="PhonePe, GCash, a bank app"></div>
+      </div>
+      <div class="field end">
+        <button class="btn primary" type="button" id="proof-save">It was accepted</button>
+      </div>
+    </div>
+    <div id="proof-state"></div>
+
+    <h3 class="sub">The roster</h3>
+    <p class="hint">Everybody who records anything has to be on this list, so the name on a row means something. Somebody who has left is made inactive rather than removed: the rows they wrote keep their name for good.</p>
+    <div id="roster"></div>
+    <div class="row3">
+      <div class="field">
+        <label for="r-name">Name</label>
+        <div class="inp"><input type="text" id="r-name"></div>
+      </div>
+      <div class="field">
+        <label for="r-role">Role</label>
+        <select id="r-role">
+          <option value="technician">Technician — records collections</option>
+          <option value="owner">Owner — also reconciles, voids, and sets the payee</option>
+        </select>
+      </div>
+      <div class="field end">
+        <button class="btn primary" type="button" id="roster-save">Add or update</button>
+      </div>
+    </div>
+
+    <h3 class="sub">Where your data lives, and who can read it</h3>
+    <p class="hint">Everything is in one JSON file, written with owner-only permissions. It holds your customers' names, your invoice references and whatever payment references your technicians typed in. Back it up by copying that file; anybody who can read that file, or who can run programs as the user account that owns it, can read all of it.</p>
+    <pre id="data-file-full"></pre>
+
+    <h3 class="sub">Selling tickets at a gate is a different tool's job</h3>
+    <p class="hint">This tool collects against invoices for work already done. A small attraction selling timed-entry tickets at a gate has the same payment constraint and a different shape, and a companion tool does that one rather than this one growing into it. The address is plain text so you can copy it into your own browser; this tool makes no outbound request of any kind.</p>
+    <pre>Timed-Entry Ticketing for Small Attractions
+  https://sreenivas-sadhu-prabhakara.github.io/timed-entry-ticketing-small-attractions/</pre>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span>No network access. No accounts. Nothing here can confirm a payment arrived.</span>
+  </div>
+</footer>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
